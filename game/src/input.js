@@ -1,68 +1,47 @@
-// Pointer and keyboard input for a point-and-click game. The pointer's
-// logical position (in the 1280x720 field) is tracked for hover tooltips;
-// clicks are delivered as one-shot events with their logical coordinates.
-import { FIELD, HOTSPOTS, MARA, PACK } from './config.js';
+// Pointer input: hover tooltips, click hit-testing, and the win screen's button.
+import { CONFIG, HOTSPOTS } from './config.js';
+import { clickHotspot, hotspotAt, resetWorld } from './world.js';
 
-export const ACTION_NONE = 0;
-
-export function createInput(canvas, view) {
-  let hover = null; // hotspot id, 'mara', 'pack0', 'pack1', or null
-  let click = null; // {x, y} logical, taken once
-  let confirm = false; // Enter/Space, taken once
-
-  function toLogical(event) {
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = FIELD.width / rect.width;
-    const scaleY = FIELD.height / rect.height;
-    return {
-      x: (event.clientX - rect.left) * scaleX,
-      y: (event.clientY - rect.top) * scaleY,
-    };
-  }
-
-  function pick(p) {
-    for (const [id, hs] of Object.entries(HOTSPOTS)) {
-      if (p.x >= hs.x && p.x <= hs.x + hs.w && p.y >= hs.y && p.y <= hs.y + hs.h) return id;
-    }
-    if (p.x >= MARA.x && p.x <= MARA.x + MARA.w && p.y >= MARA.y && p.y <= MARA.y + MARA.h) return 'mara';
-    for (let i = 0; i < PACK.slots.length; i += 1) {
-      const s = PACK.slots[i];
-      if (p.x >= s.x && p.x <= s.x + s.w && p.y >= s.y && p.y <= s.y + s.h) return `pack${i}`;
-    }
-    return null;
-  }
-
-  canvas.addEventListener('pointermove', (event) => {
-    hover = pick(toLogical(event));
-  });
-  canvas.addEventListener('pointerdown', (event) => {
-    click = toLogical(event);
-  });
-  window.addEventListener('keydown', (event) => {
-    if (event.code === 'Enter' || event.code === 'Space') {
-      if (!event.repeat) confirm = true;
-      event.preventDefault();
-    }
-  });
-
+// Convert a mouse event to canvas coordinates (the canvas is scaled by CSS).
+export function eventPoint(canvas, event) {
+  const rect = canvas.getBoundingClientRect();
   return {
-    /** The hotspot (or 'mara' / 'pack0' / 'pack1') under the pointer. */
-    hover() {
-      return hover;
-    },
-    /** The last click's logical position, taken once. */
-    takeClick() {
-      const taken = click;
-      click = null;
-      return taken;
-    },
-    /** A fresh Enter/Space press, taken once. */
-    takeConfirm() {
-      const taken = confirm;
-      confirm = false;
-      return taken;
-    },
-    /** Which hotspot (if any) a logical point falls on. */
-    pick,
+    x: ((event.clientX - rect.left) / rect.width) * CONFIG.width,
+    y: ((event.clientY - rect.top) / rect.height) * CONFIG.height,
   };
+}
+
+// The "Play again" button on the win overlay.
+function playAgainAt(x, y) {
+  return x >= CONFIG.width / 2 - 90 && x <= CONFIG.width / 2 + 90 && y >= 210 && y <= 258;
+}
+
+export function attachInput(canvas, world, playSound) {
+  canvas.addEventListener('mousemove', (event) => {
+    const { x, y } = eventPoint(canvas, event);
+    world.hover = world.screen === 'play' ? hotspotAt(x, y) : null;
+    canvas.style.cursor = world.hover || (world.screen === 'won' && playAgainAt(x, y)) ? 'pointer' : 'default';
+  });
+  canvas.addEventListener('mouseleave', () => {
+    world.hover = null;
+  });
+  canvas.addEventListener('click', (event) => {
+    const { x, y } = eventPoint(canvas, event);
+    if (world.screen === 'won') {
+      if (playAgainAt(x, y)) {
+        resetWorld(world);
+        playSound('blip');
+      }
+      return;
+    }
+    if (world.screen === 'title') {
+      const sound = clickHotspot(world, null);
+      if (sound) playSound(sound);
+      return;
+    }
+    const id = hotspotAt(x, y);
+    if (!id) return;
+    const sound = clickHotspot(world, id);
+    if (sound) playSound(sound);
+  });
 }

@@ -1,112 +1,130 @@
-// The world: one lamp room, two objects, one lamp to light. The whole game
-// is this state plus the clicks that move it. Nothing here draws anything.
-import { HOT_KEY, HOT_LAMP, HOT_OIL, ITEM_KEY, ITEM_OIL, LINES } from './config.js';
+// The Last Light — world state and the rules of the lamp room.
+// The player picks up the Brass Key and the Oil Can, then uses them on the
+// Great Lamp: oil first, then wind it with the key. Key before oil is refused.
+import { CONFIG, HOTSPOTS, LINES } from './config.js';
 
-export const SCREEN_TITLE = 'title';
-export const SCREEN_PLAY = 'play';
-export const SCREEN_WIN = 'win';
-
-/** A fresh world: nothing collected, the lamp cold, Mara waiting. */
 export function createWorld() {
   return {
-    screen: SCREEN_TITLE,
+    seed: CONFIG.seed,
+    screen: 'title', // 'title' | 'play' | 'won'
     hasKey: false,
     hasOil: false,
     lampOiled: false,
-    lampLit: false,
-    selected: null, // ITEM_KEY | ITEM_OIL | null
-    dialogue: LINES.intro,
-    dialogueSpeaker: 'Mara',
-    moves: 0,
+    lampWound: false,
+    line: LINES.intro,
+    // Seconds since the scene started; drives the pulsing markers and the beam.
     time: 0,
+    // Fixed beam angle used by the end screenshot so it renders identically.
+    beamAngle: -0.5,
+    // When true (screenshot scenes) the clock stops so the render is identical.
+    frozen: false,
+    hover: null, // hotspot id under the cursor, or null
+    // A short flash on a hotspot right after it is used, for feedback.
+    flash: null,
   };
 }
 
-/** Reset the world to its fresh state (play again). */
 export function resetWorld(world) {
   const fresh = createWorld();
-  fresh.screen = SCREEN_PLAY;
+  fresh.screen = 'play';
+  fresh.line = LINES.intro;
   Object.assign(world, fresh);
 }
 
-/** Pick up an item (adds it to the pack). Returns the line Mara says. */
-function takeItem(world, item) {
-  if (item === ITEM_KEY) {
-    world.hasKey = true;
-    world.selected = ITEM_KEY;
-    return LINES.keyTaken;
-  }
-  world.hasOil = true;
-  world.selected = ITEM_OIL;
-  return LINES.oilTaken;
+// Which hotspots are still usable right now (their markers stay visible).
+export function activeHotspots(world) {
+  const out = ['lamp', 'mara', 'cat'];
+  if (!world.hasKey) out.push('key');
+  if (!world.hasOil) out.push('oil');
+  return out;
 }
 
-/**
- * Use the selected pack item on the lamp. Returns the line Mara says.
- * Oil first, then the key winds it. Using the wrong thing, or the right
- * thing in the wrong order, says so instead of failing silently.
- */
-function useOnLamp(world) {
-  if (world.lampLit) return LINES.lampLit;
-  if (world.selected === ITEM_OIL) {
-    if (world.lampOiled) return LINES.lampOiledNeedKey;
-    world.lampOiled = true;
-    world.selected = ITEM_KEY;
-    return LINES.oilUsed;
+// The lamp is the only hotspot whose answer depends on what the player carries.
+function useLamp(world) {
+  if (world.lampWound) return LINES.lampLit;
+  if (!world.lampOiled) {
+    if (world.hasKey && !world.hasOil) return LINES.lampKeyFirst; // wrong order, refused kindly
+    if (world.hasOil) {
+      world.lampOiled = true;
+      world.hasOil = false; // the can is emptied into the lamp
+      return LINES.lampPour;
+    }
+    return LINES.lampDry;
   }
-  if (world.selected === ITEM_KEY) {
-    if (!world.lampOiled) return LINES.lampDryKey;
-    world.lampLit = true;
-    world.screen = SCREEN_WIN;
-    return LINES.keyUsed;
+  // The lamp is oiled; only the key can finish the job.
+  if (world.hasKey) {
+    world.lampWound = true;
+    world.screen = 'won';
+    return LINES.lampWind;
   }
-  // No item selected: a hint for the lamp's current state.
-  if (!world.hasOil && !world.hasKey) return LINES.lampCold;
-  if (!world.lampOiled) return LINES.lampCold;
-  return LINES.lampOiledNeedKey;
+  return LINES.lampNeedKey;
 }
 
-/**
- * A click on a hotspot (lamp, key hook or oil shelf). Returns nothing; the
- * world and its dialogue change. `id` is one of HOT_LAMP, HOT_KEY, HOT_OIL.
- */
+// Handle a click on a hotspot id. Returns the sound to play, if any.
 export function clickHotspot(world, id) {
-  if (world.screen !== SCREEN_PLAY) return;
-  world.moves += 1;
-  if (id === HOT_KEY) {
-    world.dialogue = world.hasKey ? LINES.keyAlready : takeItem(world, ITEM_KEY);
-    return;
+  if (world.screen === 'title') {
+    world.screen = 'play';
+    world.line = LINES.intro;
+    return 'blip';
   }
-  if (id === HOT_OIL) {
-    world.dialogue = world.hasOil ? LINES.oilAlready : takeItem(world, ITEM_OIL);
-    return;
+  if (world.screen === 'won') return null;
+  let sound = 'blip';
+  switch (id) {
+    case 'key':
+      if (world.hasKey) world.line = LINES.already;
+      else {
+        world.hasKey = true;
+        world.line = LINES.takeKey;
+        sound = 'chime';
+      }
+      break;
+    case 'oil':
+      if (world.hasOil || world.lampOiled) world.line = LINES.already;
+      else {
+        world.hasOil = true;
+        world.line = LINES.takeOil;
+        sound = 'chime';
+      }
+      break;
+    case 'lamp': {
+      const before = world.lampOiled;
+      world.line = useLamp(world);
+      if (world.lampOiled && !before) sound = 'pour';
+      else if (world.screen === 'won') sound = 'fanfare';
+      break;
+    }
+    case 'mara':
+      world.line = world.lampOiled ? LINES.maraAfterOil : LINES.mara;
+      break;
+    case 'cat':
+      world.line = LINES.cat;
+      sound = 'purr';
+      break;
+    default:
+      return null;
   }
-  // The lamp.
-  world.dialogue = useOnLamp(world);
+  world.flash = { id, until: world.time + 0.6 };
+  return sound;
 }
 
-/** A click on Mara: she repeats the objective, fitted to the lamp's state. */
-export function clickMara(world) {
-  if (world.screen !== SCREEN_PLAY) return;
-  world.moves += 1;
-  world.dialogue = world.lampOiled ? LINES.hintMaraOiled : LINES.hintMara;
+// Hit-test a canvas point against the hotspots, nearest first. Returns an id or null.
+export function hotspotAt(x, y) {
+  let best = null;
+  let bestD = Infinity;
+  for (const [id, h] of Object.entries(HOTSPOTS)) {
+    const d = Math.hypot(x - h.x, y - h.y);
+    if (d <= h.r && d < bestD) {
+      best = id;
+      bestD = d;
+    }
+  }
+  return best;
 }
 
-/** A click on a pack slot: select that item (or deselect it). */
-export function clickPackSlot(world, slot) {
-  if (world.screen !== SCREEN_PLAY) return;
-  const item = slot === 0 ? ITEM_KEY : ITEM_OIL;
-  const has = item === ITEM_KEY ? world.hasKey : world.hasOil;
-  if (!has) return;
-  world.selected = world.selected === item ? null : item;
-}
-
-/** The pack's contents, in slot order (null for an empty slot). */
-export function packItems(world) {
-  return [world.hasKey ? ITEM_KEY : null, world.hasOil ? ITEM_OIL : null];
-}
-
-/** Advance the clock (dust motes drift, the lit lamp flickers). */
-export function stepWorld(world, dt) {
-  world.time += dt;
+// Inventory contents, in strip order: exactly two objects.
+export function inventory(world) {
+  return [
+    { id: 'key', name: 'Brass Key', taken: world.hasKey, spent: false },
+    { id: 'oil', name: 'Oil Can', taken: world.hasOil, spent: world.lampOiled },
+  ];
 }

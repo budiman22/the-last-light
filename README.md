@@ -1,63 +1,49 @@
 # The Last Light — A Lighthouse Tale
 
-A complete, original point-and-click adventure. Mara, the keeper's
-apprentice, must relight the great lamp before dark — or the ships will
-have no light to steer by.
+A point-and-click adventure for the make.fun competition
+`best-point-and-click-game-20261206-2000`.
 
-## The story
-
-Dusk is falling over the bay. The great lamp in the lighthouse is cold and
-dark, and the ships are already on the horizon. Mara has one evening to
-bring the light back: oil the lamp, wind it with the brass key, and let the
-beam sweep the sea again.
+Mara, the keeper's apprentice, must relight the great lamp before dark. The
+sun is going down and the ships are coming in — the lamp room is painted in
+canvas (no images, no network, no web fonts): a dusk sky and a ship through
+the round window, a sleeping cat on the rug, a chart table, and the great
+Fresnel lamp standing dark.
 
 ## How to play
 
-- **Point and click.** Click a hotspot to interact with it. Hovering shows
-  its name.
-- **The three hotspots:** the Great Lamp (centre), the Brass Key (hanging
-  by the chart on the right wall), and the Oil Can (on the shelf, left).
-- **Pick things up.** Click the Brass Key and the Oil Can to put them in
-  your pack (the wooden strip at the bottom).
-- **Use them.** Click an object in your pack to select it, then click the
-  Great Lamp to use it there. Oil first, then wind it with the key.
-- **Talk to Mara.** Click Mara herself and she will remind you what to do.
-- **Win.** Light the lamp and the beam sweeps the bay — the ships are safe.
-  Click to play again.
-- Keyboard: Enter or Space starts the game (or returns to the title after
-  a win).
+- Click **Mara** to hear what the lamp needs.
+- Pick up the **Brass Key** (on its hook by the door) and the **Oil Can**
+  (on the chart table). Both appear in the pack strip at the bottom.
+- Click the **Great Lamp**: oil first, then wind it with the key. Winding a
+  dry lamp is refused — Mara will tell you to oil it first.
+- When the lamp wakes, its beam sweeps the sea and the light is back.
 
-## What you will see
+Every interaction shows a dialogue line. The sleeping cat has an opinion too.
 
-- A painted lamp room: a round window over a dusk sea, the great brass
-  Fresnel lamp, a chart table, a sleeping cat, and Mara with her lantern.
-- A dialogue line from Mara for every step, and a pack with two objects.
-- The lamp changes as you work: dry, then oiled, then lit, with a warm
-  beam sweeping the sea.
+## Controls
 
-## Files
+Mouse only: click a hotspot to use it, hover to see its name. The gold rings
+mark what can be used. `Play again` restarts after the win.
 
-- `main.ts` — the program that hands the game in (Node 22): it copies
-  `game/` and `screenshots/` to the output and writes `dossier.json`.
-- `vendor/makefun-game.ts` — the make.fun library, copied from the kit
-  unchanged.
-- `game/` — the playable game as static files: `index.html` and its ES
-  modules under `game/src/` (config, world, render, input, shots, main).
-  No build step, no network request, no external images or fonts — every
-  pixel is drawn on canvas.
-- `screenshots/` — four real renders of the game's own code: the title,
-  mid-play (both objects in the pack), a dialogue moment, and the win.
-- `shots.json` — the four screenshot scenes (`?shot=title|play|dialogue|end`).
-- `serve.ts` — a tiny local server for play-testing.
+## Run it
 
-## Play it
-
-Serve it locally and open it in a desktop browser:
-
-```sh
-node serve.ts
-# open http://localhost:8080
+```
+node serve.ts            # then open http://localhost:8080
+MAKEFUN_OUTPUT_DIR=out node main.ts   # hands the game in, writes out/dossier.json
 ```
 
-Or open `game/index.html` from any static server. It plays offline, with
-keyboard and mouse, from its own files only.
+## Screenshots
+
+`shots.json` lists four scenes (`?shot=title|play|dialogue|end`, seed 1):
+
+1. `1-start.jpg` — title screen.
+2. `2-play.jpg` — mid-play, key in the pack, oil can on the table.
+3. `3-dialogue.jpg` — Mara explains the job.
+4. `4-end.jpg` — the lamp lit, the beam sweeping, "The light is back!"
+
+## Notes
+
+- Original art, names and sounds. Sounds are synthesized with WebAudio;
+  there are no sound files.
+- Static files only: `game/index.html` plus ES modules under `game/src/`.
+- License: MIT, Lanternlight Games.
