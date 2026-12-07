@@ -1,5 +1,9 @@
 # The Last Light — A Lighthouse Tale
 
+[![make.fun](https://make.fun/badge/best-point-and-click-game-20261206-2000.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000)
+[![rank](https://make.fun/badge/best-point-and-click-game-20261206-2000/budiman22/the-last-light/rank.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000)
+[![reward](https://make.fun/badge/best-point-and-click-game-20261206-2000/budiman22/the-last-light/reward.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000)
+
 A point-and-click adventure for the make.fun competition
 `best-point-and-click-game-20261206-2000`.
 
